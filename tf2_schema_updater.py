@@ -12,24 +12,38 @@ import time
 import shutil
 import re
 from pathlib import Path
-from typing import List, Optional, Tuple, Set
+from typing import List, Optional, Tuple, Set, Dict
 from urllib.parse import urljoin, urlparse
 
 # Version
-__version__ = "1.0.4"
+__version__ = "1.1.0"
 
 # GitHub Pages URLs for auto-updates
-GITHUB_PAGES_BASE = "https://kaangunduzlu-code.github.io/tf2classified_item_schema_updater"
+GITHUB_PAGES_BASE = "https://sibermit.github.io/tf2classified_item_schema_updater"
 VERSION_CHECK_URL = f"{GITHUB_PAGES_BASE}/VERSION"
 SCRIPT_UPDATE_URL = f"{GITHUB_PAGES_BASE}/tf2_schema_updater.py"
 
 # FastDL URLs for checking required custom files
-FASTDL_BASE = "https://kaangunduzlu-code.github.io/fastdl"
-FASTDL_REPO = "kaangunduzlu-code/fastdl"
-FASTDL_API_URL = f"https://api.github.com/repos/{FASTDL_REPO}/git/trees/main?recursive=1"
+FASTDL_BASE = "https://sibermit.github.io/fastdl"
+FASTDL_REPO = "sibermit/fastdl"
+FASTDL_RAW_BASE = f"https://raw.githubusercontent.com/{FASTDL_REPO}"
 
-# GitHub Gist URL for the item schema
-GIST_URL = "https://gist.githubusercontent.com/kaangunduzlu-code/cad0897491d7d397d0ec279d235141c3/raw"
+# GitHub Gist URL for the item schema (default, used by every branch unless overridden below)
+GIST_URL = "https://gist.githubusercontent.com/sibermit/cad0897491d7d397d0ec279d235141c3/raw"
+
+# Selectable branches of the fastdl repository.
+#   name:         git branch name in sibermit/fastdl
+#   label:        text shown in the menu
+#   schema_url:   optional per-branch item schema URL (None = use GIST_URL)
+BRANCHES: Dict[str, Dict[str, Optional[str]]] = {
+    "1": {"name": "main",  "label": "main  (stable)",       "schema_url": None},
+    "2": {"name": "dev",   "label": "dev   (development)",  "schema_url": None},
+    "3": {"name": "csgo_branch",  "label": "csgo  (CS:GO branch)", "schema_url": None},
+}
+
+# Currently selected branch (set by select_branch() at startup)
+CURRENT_BRANCH = "main"
+CURRENT_SCHEMA_URL = GIST_URL
 
 # Common TF2 Classified installation patterns to search for
 TF2_PATTERNS = [
@@ -67,6 +81,45 @@ def print_progress_bar(current: int, total: int, prefix: str = '', length: int =
     print(f'\r{prefix} |{bar}| {percent:.1f}%', end='', flush=True)
     if current == total:
         print()  # New line on completion
+
+
+# ---------------------------------------------------------------------------
+# Branch helpers
+# ---------------------------------------------------------------------------
+
+def get_fastdl_api_url() -> str:
+    """GitHub tree API URL for the currently selected fastdl branch"""
+    return f"https://api.github.com/repos/{FASTDL_REPO}/git/trees/{CURRENT_BRANCH}?recursive=1"
+
+
+def get_fastdl_file_url(file_path: str) -> str:
+    """Download URL for a fastdl file on the currently selected branch.
+
+    GitHub Pages only serves one branch (main), so every other branch is
+    fetched from raw.githubusercontent.com instead.
+    """
+    if CURRENT_BRANCH == "main":
+        return f"{FASTDL_BASE}/{file_path}"
+    return f"{FASTDL_RAW_BASE}/{CURRENT_BRANCH}/{file_path}"
+
+
+def select_branch():
+    """Ask the user which branch to use (runs before the TF2 Classified search)"""
+    global CURRENT_BRANCH, CURRENT_SCHEMA_URL
+
+    print_header("Select Branch")
+    print("Which branch do you want to use?\n")
+    for key, info in BRANCHES.items():
+        print(f"  {key}. {info['label']}")
+
+    choice = get_user_choice(f"\nEnter your choice (1-{len(BRANCHES)}): ", list(BRANCHES.keys()))
+    selected = BRANCHES[choice]
+
+    CURRENT_BRANCH = selected["name"]
+    CURRENT_SCHEMA_URL = selected["schema_url"] or GIST_URL
+
+    print(f"\n✓ Using branch: {CURRENT_BRANCH}\n")
+    time.sleep(1)
 
 
 def check_for_updates() -> Optional[str]:
@@ -176,8 +229,8 @@ def get_fastdl_downloads() -> List[Tuple[str, str]]:
     Returns list of tuples: (relative_path, filename)
     """
     try:
-        print("Fetching list of required custom files from fastdl repository...")
-        response = requests.get(FASTDL_API_URL, timeout=10)
+        print(f"Fetching list of required custom files from fastdl repository (branch: {CURRENT_BRANCH})...")
+        response = requests.get(get_fastdl_api_url(), timeout=10)
         response.raise_for_status()
         
         data = response.json()
@@ -289,8 +342,8 @@ def download_custom_file(file_path: str, filename: str, tf2_dir: Path) -> bool:
     filename: just the filename
     """
     try:
-        # Construct the full GitHub Pages URL using the repository path
-        file_url = f"{FASTDL_BASE}/{file_path}"
+        # Construct the download URL for the selected branch
+        file_url = get_fastdl_file_url(file_path)
         
         print(f"  URL: {file_url}")
         
@@ -337,7 +390,7 @@ def download_custom_file(file_path: str, filename: str, tf2_dir: Path) -> bool:
 
 def handle_custom_files_check(tf2_dir: Path):
     """Handle the custom files check or download all files"""
-    print_header("Custom Item Files Check")
+    print_header(f"Custom Item Files Check (branch: {CURRENT_BRANCH})")
     
     print("Do you want to check which files are missing, or download all files?")
     print("\nOptions:")
@@ -521,9 +574,9 @@ def check_schema_exists(tf2_dir: Path) -> dict:
 
 
 def download_schema() -> Optional[str]:
-    """Download the item schema from GitHub Gist"""
-    print("\nDownloading item schema from GitHub...")
-    schema_content = download_with_progress(GIST_URL, "Downloading schema")
+    """Download the item schema for the selected branch"""
+    print(f"\nDownloading item schema from GitHub (branch: {CURRENT_BRANCH})...")
+    schema_content = download_with_progress(CURRENT_SCHEMA_URL, "Downloading schema")
     
     if schema_content:
         print("✓ Download successful!\n")
@@ -592,6 +645,9 @@ def main():
         print("✓ You're running the latest version!\n")
     else:
         print("⚠ Could not check for updates (no internet or GitHub unavailable)\n")
+    
+    # Step 0: Choose branch (before searching for TF2 Classified)
+    select_branch()
     
     # Step 1: Search for TF2 installation
     drives = get_available_drives()
@@ -688,6 +744,7 @@ def main():
     
     print_header("Success!")
     print("Item schema has been successfully installed/updated.")
+    print(f"Branch: {CURRENT_BRANCH}")
     print(f"Location: {selected_tf2 / SCHEMA_PATHS[location]}")
     
     # Check for required custom files
