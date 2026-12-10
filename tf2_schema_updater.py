@@ -16,7 +16,7 @@ from typing import List, Optional, Tuple, Set, Dict
 from urllib.parse import urljoin, urlparse
 
 # Version
-__version__ = "1.1.1"
+__version__ = "1.1.2"
 
 # GitHub Pages URLs for auto-updates
 GITHUB_PAGES_BASE = "https://sibermit.github.io/tf2classified_item_schema_updater"
