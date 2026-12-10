@@ -16,7 +16,7 @@ from typing import List, Optional, Tuple, Set, Dict
 from urllib.parse import urljoin, urlparse
 
 # Version
-__version__ = "1.1.2"
+__version__ = "1.1.3"
 
 # GitHub Pages URLs for auto-updates
 GITHUB_PAGES_BASE = "https://sibermit.github.io/tf2classified_item_schema_updater"
@@ -38,7 +38,7 @@ GIST_URL = "https://gist.githubusercontent.com/sibermit/cad0897491d7d397d0ec279d
 BRANCHES: Dict[str, Dict[str, Optional[str]]] = {
     "1": {"name": "main",  "label": "main  (stable)",       "schema_url": None},
     "2": {"name": "dev",   "label": "dev   (development)",  "schema_url": None},
-    "3": {"name": "csgo_branch",  "label": "csgo  (CS:GO branch)", "schema_url": None},
+    "3": {"name": "csgo_branch",  "label": "csgo  (CS:GO branch)", "schema_url": https://gist.githubusercontent.com/sibermit/30f47d255bceff1b90bfe02ae73d3a70/raw/c068f9405f7aab88e17462f66a47795ab0747ee8/items_game_csgo.txt},
 }
 
 # Currently selected branch (set by select_branch() at startup)
